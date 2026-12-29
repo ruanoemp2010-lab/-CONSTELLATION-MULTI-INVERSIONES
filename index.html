@@ -32,6 +32,12 @@
 <label>Dirección de residencia</label><input id="caAddress" maxlength="250" required>
 <label>Monto solicitado (Q300–Q10,000)</label><input id="caAmount" type="number" min="300" max="10000" step="1" required>
 <label>Frecuencia de pago</label><select id="caFreq"><option value="semanal">Semanal</option><option value="quincenal">Quincenal</option></select>
+<label>Referencia 1: nombre completo</label><input id="caR1" required maxlength="120">
+<label>Referencia 1: teléfono</label><input id="caP1" required type="tel" maxlength="25">
+<label>Referencia 1: parentesco</label><input id="caL1" required maxlength="60">
+<label>Referencia 2: nombre completo</label><input id="caR2" required maxlength="120">
+<label>Referencia 2: teléfono</label><input id="caP2" required type="tel" maxlength="25">
+<label>Referencia 2: parentesco</label><input id="caL2" required maxlength="60">
 <label>Observaciones</label><textarea id="caNotes" maxlength="500"></textarea>
 <p class="small">Enviar la solicitud no significa que el crédito esté aprobado. La administración debe revisarla. Después podrás enviar por WhatsApp las fotos de tu DPI y recibo de energía, y compartir tu ubicación. Envía documentos únicamente al número oficial indicado.</p>
 <button id="clientSubmit">Enviar solicitud</button> <span id="clientAppMsg" role="status"></span>
@@ -41,16 +47,19 @@
 </section>
 <section id="app" class="hidden">
 <div class="row"><div><h1>Panel de control</h1><div id="who" class="muted"></div></div><div class="actions"><button class="secondary" id="reload">Actualizar</button><button class="secondary" id="logout">Salir</button></div></div>
-<div class="notice"><b>Configuración comercial:</b> préstamos Q300–Q10,000; interés indicado 30% semanal sobre capital original. La mora compuesta del 10% diario está pendiente de validación jurídica y parametrización segura; esta versión no la cobra ni la incorpora automáticamente. No uses este panel para calcular cobros definitivos todavía.</div>
+<div class="notice"><b>Configuración comercial:</b> préstamos Q300–Q10,000; interés indicado 30% semanal sobre capital original. Interés simple del 30% semanal sobre capital original. No se capitaliza y no se cobran cargos de mora.</div>
 <div class="grid"><div class="card stat">Solicitudes<strong id="nApps">0</strong></div><div class="card stat">Créditos<strong id="nLoans">0</strong></div><div class="card stat">Pagos<strong id="nPays">0</strong></div></div>
 <div class="tabs"><button class="secondary active" data-tab="applications">Solicitudes</button><button class="secondary" data-tab="loans">Créditos</button><button class="secondary" data-tab="payments">Pagos</button></div>
 <section id="applications" class="tab">
 <div class="card"><h2>Nueva solicitud</h2><form id="applicationForm"><div class="formgrid">
 <div><label>Nombre completo</label><input id="aName" maxlength="120" required></div><div><label>Teléfono</label><input id="aPhone" type="tel" maxlength="25" required></div>
 <div><label>Monto solicitado (Q300–Q10,000)</label><input id="aAmount" type="number" min="300" max="10000" step="1" required></div><div><label>Frecuencia de pago</label><select id="aFreq"><option value="semanal">Semanal</option><option value="quincenal">Quincenal</option></select></div>
+<div><label>Referencia 1 nombre</label><input id="aR1"></div><div><label>Referencia 1 teléfono</label><input id="aP1"></div>
+<div><label>Referencia 1 parentesco</label><input id="aL1"></div><div><label>Referencia 2 nombre</label><input id="aR2"></div>
+<div><label>Referencia 2 teléfono</label><input id="aP2"></div><div><label>Referencia 2 parentesco</label><input id="aL2"></div>
 <div class="span"><label>Observaciones</label><textarea id="aNotes" maxlength="500"></textarea></div></div><p class="small">Estado inicial: pendiente. No se aprueba automáticamente.</p><button id="saveApp">Guardar solicitud</button> <span id="appMsg" role="status"></span></form></div>
 </section>
-<section id="loans" class="tab hidden"><div class="card"><h2>Registrar crédito aprobado</h2><form id="loanForm"><div class="formgrid">
+<section id="loans" class="tab hidden"><div class="card"><h2>Créditos registrados</h2><p class="small">Los créditos se crean directamente desde cada solicitud, con un botón de aprobación.</p></div><div class="card hidden"><h2>Registrar crédito aprobado</h2><form id="loanForm"><div class="formgrid">
 <div><label>ID de solicitud (copiar de la tabla)</label><input id="lAppId" required></div><div><label>Nombre del cliente</label><input id="lName" required></div>
 <div><label>Capital aprobado (Q300–Q10,000)</label><input id="lCapital" type="number" min="300" max="10000" step="1" required></div><div><label>Frecuencia</label><select id="lFreq"><option value="semanal">Semanal</option><option value="quincenal">Quincenal</option></select></div>
 <div><label>Plazo (semanas)</label><input id="lWeeks" type="number" min="1" max="104" value="1" required></div><div><label>Fecha de desembolso</label><input id="lDate" type="date" required></div></div>
@@ -68,9 +77,52 @@ firebase.initializeApp(cfg);const auth=firebase.auth(),db=firebase.firestore(),A
 ["lDate","pDate"].forEach(id=>$(id).value=today);
 function msg(id,s,ok=false){$(id).textContent=s;$(id).className=ok?"ok":"err"}
 function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function showTab(k){tab=k;setLoginMode("client");$("registerForm").classList.remove("hidden");$("clientLoginForm").classList.add("hidden");
+function showTab(k){tab=k;
 document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===k));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("hidden",x.id!==k));$("listTitle").textContent={applications:"Solicitudes registradas",loans:"Créditos registrados",payments:"Pagos registrados"}[k];render()}
-function render(){let rows=data[tab];if(!rows.length){$("list").innerHTML='<div class="empty">Todavía no hay registros.</div>';return}let fields={applications:["Nombre","Teléfono","Monto","Frecuencia","Estado"],loans:["Cliente","Capital","Frecuencia","Plazo (semanas)","Fecha"],payments:["Cliente","Monto","Fecha","Crédito"]}[tab];let keys={applications:["applicantName","phone","requestedAmount","frequency","status"],loans:["clientName","capital","frequency","termWeeks","disbursementDate"],payments:["clientName","amount","paymentDate","loanId"]}[tab];$("list").innerHTML="<table><thead><tr><th>ID</th>"+fields.map(x=>"<th>"+x+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr><td><small>"+safe(r.id)+"</small></td>"+keys.map(k=>"<td>"+safe(r[k])+"</td>").join("")+"</tr>").join("")+"</tbody></table>"}
+function render(){
+ const rows=data[tab];
+ if(!rows.length){$("list").innerHTML='<div class="empty">Todavía no hay registros.</div>';return;}
+ if(tab==="applications"){
+  $("list").innerHTML=rows.map(r=>{
+   const refs=(r.references||[]).map((x,i)=>`${i+1}. ${safe(x.name)} / ${safe(x.phone)} / ${safe(x.relation)}`).join("<br>");
+   return `<div class="card"><b>${safe(r.applicantName||"Cliente")}</b> — <span class="status">${safe(r.status||"pending")}</span>
+   <p>Teléfono: ${safe(r.phone)} · DPI: ${safe(r.dpiNumber||"—")} · Dirección: ${safe(r.address||"—")}</p>
+   <p>Solicita Q${Number(r.requestedAmount||0).toFixed(2)} · ${safe(r.frequency||"semanal")}</p>
+   <p><b>Referencias:</b><br>${refs||"Sin referencias"}</p><p>${safe(r.notes||"")}</p>
+   ${r.status==="approved"?"<p class=ok>Crédito aprobado y vinculado.</p>":`
+   <details><summary style="color:var(--a);cursor:pointer">Aprobar esta solicitud</summary>
+   <label>Capital aprobado (Q)</label><input type=number min=300 max=10000 id="cap-${r.id}" value="${Number(r.requestedAmount||300)}">
+   <label>Plazo en semanas</label><input type=number min=1 max=104 value=4 id="weeks-${r.id}">
+   <label>Frecuencia</label><select id="freq-${r.id}"><option value=semanal>Semanal</option><option value=quincenal>Quincenal</option></select>
+   <label>Fecha de desembolso</label><input type=date id="date-${r.id}" value="${today}">
+   <p class=small>Interés simple 30% semanal sobre capital original. Sin mora.</p>
+   <button onclick="approveApp('${r.id}')">Aprobar y generar calendario</button><span id="result-${r.id}"></span></details>`}
+   </div>`;
+  }).join("");return;
+ }
+ if(tab==="loans"){
+  $("list").innerHTML=rows.map(r=>`<div class=card><b>${safe(r.creditCode||"Crédito")}</b> — ${safe(r.clientName)}<p>Capital Q${Number(r.capital||0).toFixed(2)} · Total Q${Number(r.totalPayable||0).toFixed(2)} · Pagado Q${Number(r.paidTotal||0).toFixed(2)} · Saldo Q${Number(r.balanceTotal||r.totalPayable||0).toFixed(2)}</p></div>`).join("");return;
+ }
+ $("list").innerHTML="<table><tr><th>Cliente</th><th>Monto</th><th>Fecha</th><th>Crédito</th></tr>"+rows.map(r=>`<tr><td>${safe(r.clientName)}</td><td>Q${Number(r.amount||0).toFixed(2)}</td><td>${safe(r.paymentDate)}</td><td>${safe(r.creditCode||r.loanId)}</td></tr>`).join("")+"</table>";
+}
+window.approveApp=async function(id){
+ const r=data.applications.find(x=>x.id===id),out=$("result-"+id);
+ if(!r?.ownerUid){out.textContent=" Error: falta vincular el UID del cliente.";return;}
+ const capital=Number($("cap-"+id).value),weeks=Number($("weeks-"+id).value),freq=$("freq-"+id).value,date=$("date-"+id).value;
+ if(capital<300||capital>10000||weeks<1||weeks>104||!date){out.textContent=" Revisa los datos.";return;}
+ if(!confirm("¿Aprobar solicitud y crear el crédito?"))return;
+ try{
+  const phone=String(r.phone||"").replace(/\\D/g,""),existing=await db.collection("loans").where("ownerUid","==",r.ownerUid).get();
+  const code="CR-"+(phone.slice(-8)||r.ownerUid.slice(0,8))+"-"+String(existing.size+1).padStart(2,"0");
+  const interest=Math.round(capital*.30*weeks*100)/100,total=Math.round((capital+interest)*100)/100,step=freq==="quincenal"?2:1,count=Math.ceil(weeks/step);
+  let remaining=Math.round(total*100),schedule=[];
+  for(let i=1;i<=count;i++){let cents=i===count?remaining:Math.floor(total/count*100);remaining-=cents;let dt=new Date(date+"T12:00:00");dt.setDate(dt.getDate()+i*step*7);schedule.push({number:i,dueDate:dt.toISOString().slice(0,10),amount:cents/100,paid:0,status:"pending"});}
+  const loan=db.collection("loans").doc();
+  await loan.set({applicationId:id,ownerUid:r.ownerUid,clientName:r.applicantName||"",clientPhone:phone,clientCode:phone.slice(-8)||r.ownerUid.slice(0,8),creditCode:code,capital,termWeeks:weeks,frequency:freq,interestRate:.30,interestTotal:interest,totalPayable:total,paidTotal:0,balanceTotal:total,disbursementDate:date,schedule,status:"approved",approvedAt:firebase.firestore.FieldValue.serverTimestamp(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});
+  await db.collection("applications").doc(id).update({status:"approved",loanId:loan.id,approvedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  out.textContent=" Creado: "+code;await refresh();
+ }catch(e){out.textContent=" Error: "+e.message;}
+};
 async function refresh(){ $("loadMsg").textContent="Actualizando…";for(const k of Object.keys(data)){try{const s=await db.collection(k).orderBy("createdAt","desc").limit(100).get();data[k]=s.docs.map(d=>({id:d.id,...d.data()}));}catch(e){try{const s=await db.collection(k).limit(100).get();data[k]=s.docs.map(d=>({id:d.id,...d.data()}))}catch(_){data[k]=[]}}} $("nApps").textContent=data.applications.length;$("nLoans").textContent=data.loans.length;$("nPays").textContent=data.payments.length;render();$("loadMsg").textContent="Actualizado"}
 
 let clientUser=null;
@@ -123,26 +175,28 @@ async function loadClientApplications(){
 async function loadClientLoans(){
  const box=$("clientLoans");box.textContent="Cargando…";
  try{
-  const s=await db.collection("loans").where("ownerUid","==",auth.currentUser.uid).limit(50).get();
+  const s=await db.collection("loans").where("ownerUid","==",auth.currentUser.uid).get();
   if(s.empty){box.textContent="Todavía no tienes créditos aprobados.";return;}
-  const cards=[];
+  let cards=[];
   for(const d of s.docs){
-   const l=d.data(),ps=await db.collection("payments").where("loanId","==",d.id).get();
-   const paid=ps.docs.reduce((sum,x)=>sum+Number(x.data().amount||0),0);
-   const weeks=Math.max(1,Number(l.termWeeks||1)),capital=Number(l.capital||0);
-   const interest=capital*.30*weeks,total=capital+interest,balance=Math.max(0,total-paid);
-   const interval=l.frequency==="quincenal"?2:1,inst=Math.ceil(weeks/interval),due=total/inst;
-   const approved=l.approvedAt?.toDate?l.approvedAt.toDate().toLocaleString("es-GT"):"Registrado";
-   let next="Pendiente";if(l.disbursementDate){const dt=new Date(l.disbursementDate+"T12:00:00");dt.setDate(dt.getDate()+interval*7);next=dt.toLocaleDateString("es-GT");}
-   cards.push(`<div class="card"><div class="row"><b>Código ${safe(l.creditCode||d.id)}</b><span class="status ok">APROBADO</span></div>
-   <p>Capital: <b>Q${capital.toFixed(2)}</b> · Intereses: <b>Q${interest.toFixed(2)}</b></p>
-   <p>Total a pagar: <b>Q${total.toFixed(2)}</b></p><p>Pagado: <b>Q${paid.toFixed(2)}</b> · Saldo pendiente: <b>Q${balance.toFixed(2)}</b></p>
-   <p>Aprobación: ${safe(approved)}</p><p>Desembolso: ${safe(l.disbursementDate||"Pendiente")} · Próxima fecha programada: ${safe(next)}</p>
-   <p>Cuota estimada: Q${due.toFixed(2)} · Sin cargos de mora.</p></div>`);
+   const l=d.data(),p=await db.collection("payments").where("ownerUid","==",auth.currentUser.uid).where("loanId","==",d.id).get();
+   const paid=p.docs.reduce((v,x)=>v+Number(x.data().amount||0),0),capital=Number(l.capital||0),interest=Number(l.interestTotal||0),total=Number(l.totalPayable||capital+interest),balance=Math.max(0,total-paid);
+   const rows=(l.schedule||[]).map(q=>`<tr><td>${q.number}</td><td>${safe(q.dueDate)}</td><td>Q${Number(q.amount).toFixed(2)}</td><td>${q.status==="paid"?"Pagada":"Pendiente"}</td></tr>`).join("");
+   cards.push(`<div class=card><b style="font-size:20px">Código de cliente: ${safe(l.clientCode||"—")}</b><p><b>Crédito ${safe(l.creditCode||"")}</b> · <span class="status ok">APROBADO</span></p>
+   <p>Aprobado: ${l.approvedAt?.toDate?l.approvedAt.toDate().toLocaleString("es-GT"):"—"} · Desembolso: ${safe(l.disbursementDate)}</p>
+   <div class=grid><div class="card stat">Capital<strong>Q${capital.toFixed(2)}</strong></div><div class="card stat">Interés<strong>Q${interest.toFixed(2)}</strong></div><div class="card stat">Total<strong>Q${total.toFixed(2)}</strong></div></div>
+   <p>Pagado: <b>Q${paid.toFixed(2)}</b> · Saldo pendiente: <b class=gold>Q${balance.toFixed(2)}</b></p>
+   <h3>Fechas y cuotas</h3><div class=tablewrap><table><tr><th>Cuota</th><th>Fecha límite</th><th>Monto</th><th>Estado</th></tr>${rows}</table></div>
+   <p class=small>Interés simple sobre capital original. No se cobran cargos de mora.</p>
+   <details><summary style="color:var(--a)">Leer y aceptar pagaré (borrador)</summary>
+   <div class=notice>Reconozco el crédito de capital Q${capital.toFixed(2)}, con interés simple del 30% semanal sobre capital original por ${safe(l.termWeeks)} semanas. Total Q${total.toFixed(2)}. Me comprometo a pagar según el calendario mostrado. No se cobran cargos de mora. Este texto requiere revisión de abogado guatemalteco antes de utilizarse como pagaré legal.</div>
+   <label><input type=checkbox id="accept-${d.id}" style="width:auto"> He leído y acepto estos términos.</label>
+   <button type=button onclick="acceptLoan('${d.id}','${safe(l.creditCode)}')">Registrar aceptación</button><span id="acceptMsg-${d.id}"></span></details></div>`);
   }
   box.innerHTML=cards.join("");
- }catch(err){box.textContent="No se pudieron cargar los créditos: "+err.message;}
+ }catch(e){box.textContent="No se pudieron cargar los créditos: "+e.message;}
 }
+window.acceptLoan=async function(id,code){const out=$("acceptMsg-"+id);if(!$("accept-"+id).checked){out.textContent=" Marca la casilla.";return;}try{await db.collection("loan_acceptances").doc(id).set({loanId:id,creditCode:code,ownerUid:auth.currentUser.uid,accepted:true,documentVersion:"borrador-1",acceptedAt:firebase.firestore.FieldValue.serverTimestamp()});out.textContent=" Aceptación registrada.";}catch(e){out.textContent=" Error: "+e.message;}};
 $("clientApplicationForm").onsubmit=async e=>{
  e.preventDefault();const amount=Number($("caAmount").value);
  if(amount<300||amount>10000)return msg("clientAppMsg","El monto debe estar entre Q300 y Q10,000.");
@@ -153,7 +207,10 @@ $("clientApplicationForm").onsubmit=async e=>{
    ownerUid:auth.currentUser.uid,applicantName:p.data()?.fullName||"",
    phone:p.data()?.phone||"",dpiNumber:$("caDpi").value.trim(),
    address:$("caAddress").value.trim(),requestedAmount:amount,frequency:$("caFreq").value,
-   notes:$("caNotes").value.trim(),status:"pending",
+   notes:$("caNotes").value.trim(),references:[
+{name:$("caR1").value.trim(),phone:$("caP1").value.trim(),relation:$("caL1").value.trim()},
+{name:$("caR2").value.trim(),phone:$("caP2").value.trim(),relation:$("caL2").value.trim()}
+],status:"pending",
    createdAt:firebase.firestore.FieldValue.serverTimestamp()
   });
   msg("clientAppMsg","Solicitud enviada. Código: "+r.id+". Ahora continúa por WhatsApp para enviar tus documentos.",true);
@@ -168,7 +225,10 @@ $("clientApplicationForm").onsubmit=async e=>{
 $("clientLogout").onclick=async()=>{await auth.signOut();location.reload()};
 
 $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginBtn").disabled=true;msg("loginMsg","Verificando…",true);try{const c=await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);if(c.user.uid!==ADMIN)throw Error("Cuenta no autorizada.");const d=await db.collection("users").doc(c.user.uid).get(),u=d.data();if(!d.exists||u?.role!=="admin"||u?.active!==true)throw Error("Perfil no habilitado en users.");$("login").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent=c.user.email;await refresh()}catch(e){msg("loginMsg",e.message||"Error de acceso");try{await auth.signOut()}catch(_){}}finally{$("loginBtn").disabled=false}};
-$("applicationForm").onsubmit=async e=>{e.preventDefault();let n=Number($("aAmount").value);if(n<300||n>10000)return msg("appMsg","El monto debe estar entre Q300 y Q10,000.");$("saveApp").disabled=true;try{let r=await db.collection("applications").add({applicantName:$("aName").value.trim(),phone:$("aPhone").value.trim(),requestedAmount:n,frequency:$("aFreq").value,notes:$("aNotes").value.trim(),status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});msg("appMsg","Solicitud guardada. ID: "+r.id,true);$("applicationForm").reset();await refresh()}catch(e){msg("appMsg","No se pudo guardar: "+e.message)}finally{$("saveApp").disabled=false}};
+$("applicationForm").onsubmit=async e=>{e.preventDefault();let n=Number($("aAmount").value);if(n<300||n>10000)return msg("appMsg","El monto debe estar entre Q300 y Q10,000.");$("saveApp").disabled=true;try{let r=await db.collection("applications").add({applicantName:$("aName").value.trim(),phone:$("aPhone").value.trim(),requestedAmount:n,frequency:$("aFreq").value,notes:$("aNotes").value.trim(),references:[
+{name:$("aR1").value.trim(),phone:$("aP1").value.trim(),relation:$("aL1").value.trim()},
+{name:$("aR2").value.trim(),phone:$("aP2").value.trim(),relation:$("aL2").value.trim()}
+],status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});msg("appMsg","Solicitud guardada. ID: "+r.id,true);$("applicationForm").reset();await refresh()}catch(e){msg("appMsg","No se pudo guardar: "+e.message)}finally{$("saveApp").disabled=false}};
 $("loanForm").onsubmit=async e=>{e.preventDefault();let n=Number($("lCapital").value),w=Number($("lWeeks").value),appId=$("lAppId").value.trim();if(n<300||n>10000)return msg("loanMsg","Capital fuera del rango permitido.");$("saveLoan").disabled=true;try{
  const appRef=db.collection("applications").doc(appId),appSnap=await appRef.get();if(!appSnap.exists)throw Error("No existe esa solicitud.");
  const app=appSnap.data(),ownerUid=app.ownerUid;if(!ownerUid)throw Error("La solicitud no tiene propietario vinculado.");
@@ -178,7 +238,7 @@ $("loanForm").onsubmit=async e=>{e.preventDefault();let n=Number($("lCapital").v
  await appRef.update({status:"approved",approvedAt:firebase.firestore.FieldValue.serverTimestamp(),loanId:r.id});
  msg("loanMsg","Crédito aprobado. Código: "+creditCode,true);$("loanForm").reset();$("lDate").value=today;await refresh()
  }catch(e){msg("loanMsg","No se pudo aprobar: "+e.message)}finally{$("saveLoan").disabled=false}};
-$("paymentForm").onsubmit=async e=>{e.preventDefault();let n=Number($("pAmount").value);if(!(n>0))return msg("payMsg","Ingresa un monto válido.");$("savePay").disabled=true;try{let r=await db.collection("payments").add({loanId:$("pLoanId").value.trim(),clientName:$("pName").value.trim(),amount:n,paymentDate:$("pDate").value,notes:$("pNotes").value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});msg("payMsg","Pago registrado. ID: "+r.id,true);$("paymentForm").reset();$("pDate").value=today;await refresh()}catch(e){msg("payMsg","No se pudo guardar: "+e.message)}finally{$("savePay").disabled=false}};
+$("paymentForm").onsubmit=async e=>{e.preventDefault();let n=Number($("pAmount").value);if(!(n>0))return msg("payMsg","Ingresa un monto válido.");$("savePay").disabled=true;try{let loanId=$("pLoanId").value.trim(),ls=await db.collection("loans").doc(loanId).get();if(!ls.exists)throw Error("No existe el ID interno del crédito.");let ld=ls.data();let r=await db.collection("payments").add({loanId,ownerUid:ld.ownerUid,creditCode:ld.creditCode||"",clientName:$("pName").value.trim(),amount:n,paymentDate:$("pDate").value,notes:$("pNotes").value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});msg("payMsg","Pago registrado. ID: "+r.id,true);$("paymentForm").reset();$("pDate").value=today;await refresh()}catch(e){msg("payMsg","No se pudo guardar: "+e.message)}finally{$("savePay").disabled=false}};
 setLoginMode("client");$("registerForm").classList.remove("hidden");$("clientLoginForm").classList.add("hidden");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));$("reload").onclick=refresh;$("logout").onclick=async()=>{await auth.signOut();location.reload()};
 </script></body></html>
