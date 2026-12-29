@@ -63,7 +63,7 @@
 </section></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
-const cfg={apiKey:"AIzaSyDJh_jBNuov-FIWUwqqH-Lxsb6c0KntHJy4",authDomain:"constellation-creditos.firebaseapp.com",projectId:"constellation-creditos",storageBucket:"constellation-creditos.firebasestorage.app",messagingSenderId:"657861670593",appId:"1:657861670593:web:0b5b0376c518f03d77c640"};
+const cfg={apiKey:"AIzaSyDJh_jBNuov-FIWUwQh-Lxsb6c0KntHJy4",authDomain:"constellation-creditos.firebaseapp.com",projectId:"constellation-creditos",storageBucket:"constellation-creditos.firebasestorage.app",messagingSenderId:"657861670593",appId:"1:657861670593:web:0b5b0376c518f03d77c640"};
 firebase.initializeApp(cfg);const auth=firebase.auth(),db=firebase.firestore(),ADMIN="ei3vmcDOVbNIu7kSJ8Jup7qY4lr1";let tab="applications",data={applications:[],loans:[],payments:[]};const $=id=>document.getElementById(id),today=new Date().toISOString().slice(0,10);
 ["lDate","pDate"].forEach(id=>$(id).value=today);
 function msg(id,s,ok=false){$(id).textContent=s;$(id).className=ok?"ok":"err"}
