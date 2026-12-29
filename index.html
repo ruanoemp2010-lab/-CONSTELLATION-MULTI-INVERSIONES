@@ -1,4 +1,4 @@
-<!doctype HTML>
+<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -36,7 +36,7 @@
 <p class="small">Enviar la solicitud no significa que el crédito esté aprobado. La administración debe revisarla. Después podrás enviar por WhatsApp las fotos de tu DPI y recibo de energía, y compartir tu ubicación. Envía documentos únicamente al número oficial indicado.</p>
 <button id="clientSubmit">Enviar solicitud</button> <span id="clientAppMsg" role="status"></span>
 </form></div>
-<div class="card"><h2>Mis solicitudes</h2><div id="clientApplications" class="empty">Cargando…</div></div>
+<div class="card"><h2>Mis créditos</h2><div id="clientLoans" class="empty">Cargando…</div></div>\n<div class="card"><h2>Mis solicitudes</h2><div id="clientApplications" class="empty">Cargando…</div></div>
 <div class="notice">Por seguridad, este primer portal todavía no recibe fotografías de DPI ni recibos de luz. Esa función se habilitará después de configurar y probar las reglas privadas de almacenamiento.</div>
 </section>
 <section id="app" class="hidden">
@@ -63,7 +63,7 @@
 </section></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
-const cfg={apiKey:"AIzaSyDJh_jBNuov-FIWUwQh-Lxsb6c0KntHJy4",authDomain:"constellation-creditos.firebaseapp.com",projectId:"constellation-creditos",storageBucket:"constellation-creditos.firebasestorage.app",messagingSenderId:"657861670593",appId:"1:657861670593:web:0b5b0376c518f03d77c640"};
+const cfg={apiKey:"AIzaSyDJh_jBNuov-FIWUwqqH-Lxsb6c0KntHJy4",authDomain:"constellation-creditos.firebaseapp.com",projectId:"constellation-creditos",storageBucket:"constellation-creditos.firebasestorage.app",messagingSenderId:"657861670593",appId:"1:657861670593:web:0b5b0376c518f03d77c640"};
 firebase.initializeApp(cfg);const auth=firebase.auth(),db=firebase.firestore(),ADMIN="ei3vmcDOVbNIu7kSJ8Jup7qY4lr1";let tab="applications",data={applications:[],loans:[],payments:[]};const $=id=>document.getElementById(id),today=new Date().toISOString().slice(0,10);
 ["lDate","pDate"].forEach(id=>$(id).value=today);
 function msg(id,s,ok=false){$(id).textContent=s;$(id).className=ok?"ok":"err"}
@@ -115,9 +115,33 @@ async function loadClientApplications(){
  const box=$("clientApplications");box.textContent="Cargando…";
  try{
   const s=await db.collection("applications").where("ownerUid","==",auth.currentUser.uid).limit(50).get();
-  if(s.empty){box.textContent="Todavía no has enviado solicitudes.";return;}
-  box.innerHTML=s.docs.map(d=>{const a=d.data();return `<div class="card"><b>Solicitud ${safe(d.id)}</b><p>Monto: Q${safe(a.requestedAmount)}</p><p>Frecuencia: ${safe(a.frequency)}</p><p>Estado: <span class="status">${safe(a.status||"pendiente")}</span></p></div>`}).join("");
+  if(s.empty){box.textContent="Todavía no has enviado solicitudes.";}
+  else box.innerHTML=s.docs.map(d=>{const a=d.data();return `<div class="card"><b>Solicitud ${safe(d.id)}</b><p>Monto solicitado: Q${safe(a.requestedAmount)}</p><p>Estado: <span class="status">${safe(a.status||"pendiente")}</span></p></div>`}).join("");
  }catch(err){box.textContent="No se pudieron cargar tus solicitudes: "+err.message;}
+ await loadClientLoans();
+}
+async function loadClientLoans(){
+ const box=$("clientLoans");box.textContent="Cargando…";
+ try{
+  const s=await db.collection("loans").where("ownerUid","==",auth.currentUser.uid).limit(50).get();
+  if(s.empty){box.textContent="Todavía no tienes créditos aprobados.";return;}
+  const cards=[];
+  for(const d of s.docs){
+   const l=d.data(),ps=await db.collection("payments").where("loanId","==",d.id).get();
+   const paid=ps.docs.reduce((sum,x)=>sum+Number(x.data().amount||0),0);
+   const weeks=Math.max(1,Number(l.termWeeks||1)),capital=Number(l.capital||0);
+   const interest=capital*.30*weeks,total=capital+interest,balance=Math.max(0,total-paid);
+   const interval=l.frequency==="quincenal"?2:1,inst=Math.ceil(weeks/interval),due=total/inst;
+   const approved=l.approvedAt?.toDate?l.approvedAt.toDate().toLocaleString("es-GT"):"Registrado";
+   let next="Pendiente";if(l.disbursementDate){const dt=new Date(l.disbursementDate+"T12:00:00");dt.setDate(dt.getDate()+interval*7);next=dt.toLocaleDateString("es-GT");}
+   cards.push(`<div class="card"><div class="row"><b>Código ${safe(l.creditCode||d.id)}</b><span class="status ok">APROBADO</span></div>
+   <p>Capital: <b>Q${capital.toFixed(2)}</b> · Intereses: <b>Q${interest.toFixed(2)}</b></p>
+   <p>Total a pagar: <b>Q${total.toFixed(2)}</b></p><p>Pagado: <b>Q${paid.toFixed(2)}</b> · Saldo pendiente: <b>Q${balance.toFixed(2)}</b></p>
+   <p>Aprobación: ${safe(approved)}</p><p>Desembolso: ${safe(l.disbursementDate||"Pendiente")} · Próxima fecha programada: ${safe(next)}</p>
+   <p>Cuota estimada: Q${due.toFixed(2)} · Sin cargos de mora.</p></div>`);
+  }
+  box.innerHTML=cards.join("");
+ }catch(err){box.textContent="No se pudieron cargar los créditos: "+err.message;}
 }
 $("clientApplicationForm").onsubmit=async e=>{
  e.preventDefault();const amount=Number($("caAmount").value);
@@ -145,7 +169,15 @@ $("clientLogout").onclick=async()=>{await auth.signOut();location.reload()};
 
 $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginBtn").disabled=true;msg("loginMsg","Verificando…",true);try{const c=await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);if(c.user.uid!==ADMIN)throw Error("Cuenta no autorizada.");const d=await db.collection("users").doc(c.user.uid).get(),u=d.data();if(!d.exists||u?.role!=="admin"||u?.active!==true)throw Error("Perfil no habilitado en users.");$("login").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent=c.user.email;await refresh()}catch(e){msg("loginMsg",e.message||"Error de acceso");try{await auth.signOut()}catch(_){}}finally{$("loginBtn").disabled=false}};
 $("applicationForm").onsubmit=async e=>{e.preventDefault();let n=Number($("aAmount").value);if(n<300||n>10000)return msg("appMsg","El monto debe estar entre Q300 y Q10,000.");$("saveApp").disabled=true;try{let r=await db.collection("applications").add({applicantName:$("aName").value.trim(),phone:$("aPhone").value.trim(),requestedAmount:n,frequency:$("aFreq").value,notes:$("aNotes").value.trim(),status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});msg("appMsg","Solicitud guardada. ID: "+r.id,true);$("applicationForm").reset();await refresh()}catch(e){msg("appMsg","No se pudo guardar: "+e.message)}finally{$("saveApp").disabled=false}};
-$("loanForm").onsubmit=async e=>{e.preventDefault();let n=Number($("lCapital").value),w=Number($("lWeeks").value);if(n<300||n>10000)return msg("loanMsg","Capital fuera del rango permitido.");$("saveLoan").disabled=true;try{let r=await db.collection("loans").add({applicationId:$("lAppId").value.trim(),clientName:$("lName").value.trim(),capital:n,interestRate:0.30,interestPeriod:"weekly_original_capital",frequency:$("lFreq").value,termWeeks:w,disbursementDate:$("lDate").value,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});msg("loanMsg","Crédito registrado. ID: "+r.id,true);$("loanForm").reset();$("lDate").value=today;await refresh()}catch(e){msg("loanMsg","No se pudo guardar: "+e.message)}finally{$("saveLoan").disabled=false}};
+$("loanForm").onsubmit=async e=>{e.preventDefault();let n=Number($("lCapital").value),w=Number($("lWeeks").value),appId=$("lAppId").value.trim();if(n<300||n>10000)return msg("loanMsg","Capital fuera del rango permitido.");$("saveLoan").disabled=true;try{
+ const appRef=db.collection("applications").doc(appId),appSnap=await appRef.get();if(!appSnap.exists)throw Error("No existe esa solicitud.");
+ const app=appSnap.data(),ownerUid=app.ownerUid;if(!ownerUid)throw Error("La solicitud no tiene propietario vinculado.");
+ const phone=String(app.phone||"").replace(/\\D/g,"");if(!phone)throw Error("La solicitud no tiene teléfono.");
+ const existing=await db.collection("loans").where("ownerUid","==",ownerUid).get(),seq=existing.size+1,creditCode="CR-"+phone+"-"+String(seq).padStart(2,"0");
+ const r=await db.collection("loans").add({applicationId:appId,ownerUid,clientName:$("lName").value.trim()||app.applicantName||"",clientPhone:phone,creditCode,capital:n,interestRate:0.30,interestPeriod:"weekly_original_capital",frequency:$("lFreq").value,termWeeks:w,disbursementDate:$("lDate").value,status:"approved",approvedAt:firebase.firestore.FieldValue.serverTimestamp(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});
+ await appRef.update({status:"approved",approvedAt:firebase.firestore.FieldValue.serverTimestamp(),loanId:r.id});
+ msg("loanMsg","Crédito aprobado. Código: "+creditCode,true);$("loanForm").reset();$("lDate").value=today;await refresh()
+ }catch(e){msg("loanMsg","No se pudo aprobar: "+e.message)}finally{$("saveLoan").disabled=false}};
 $("paymentForm").onsubmit=async e=>{e.preventDefault();let n=Number($("pAmount").value);if(!(n>0))return msg("payMsg","Ingresa un monto válido.");$("savePay").disabled=true;try{let r=await db.collection("payments").add({loanId:$("pLoanId").value.trim(),clientName:$("pName").value.trim(),amount:n,paymentDate:$("pDate").value,notes:$("pNotes").value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});msg("payMsg","Pago registrado. ID: "+r.id,true);$("paymentForm").reset();$("pDate").value=today;await refresh()}catch(e){msg("payMsg","No se pudo guardar: "+e.message)}finally{$("savePay").disabled=false}};
 setLoginMode("client");$("registerForm").classList.remove("hidden");$("clientLoginForm").classList.add("hidden");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));$("reload").onclick=refresh;$("logout").onclick=async()=>{await auth.signOut();location.reload()};
